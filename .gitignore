@@ -1,0 +1,31 @@
+# Byte-compiled / optimized / Bureaucracy outputs
+__pycache__/
+*.py[cod]
+*$py.class
+*.pkl
+
+# Virtual Environments
+venv/
+ENV/
+env/
+
+# Databases (Local Fallbacks)
+*.sqlite3
+
+# Eclipse / RStudio / Java Cache (The files throwing warnings!)
+.p2/
+.metadata/
+.recommenders/
+RemoteSystemsTempFiles/
+.project
+.classpath
+.settings/
+.Rhistory
+.RData
+.Ruserdata
+
+# OS generated files
+.DS_Store
+.DS_Store?
+ehthumbs.db
+Thumbs.db

@@ -1,0 +1,16 @@
+{
+    "manifest_version": 3,
+    "name": "WebShield AI Client",
+    "version": "1.0",
+    "description": "Blocks malicious websites using the WebShield AI backend.",
+    "permissions": [
+        "tabs",
+        "webNavigation"
+    ],
+    "host_permissions": [
+        "http://127.0.0.1:8000/*"
+    ],
+    "background": {
+        "service_worker": "background.js"
+    }
+}
