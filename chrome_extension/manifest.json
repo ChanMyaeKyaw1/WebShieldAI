@@ -1,15 +1,24 @@
 {
     "manifest_version": 3,
-    "name": "WebShield AI Client",
+    "name": "WebShield AI Real-Time Protection",
     "version": "1.0",
-    "description": "Blocks malicious websites using the WebShield AI backend.",
     "permissions": [
-        "tabs",
-        "webNavigation"
+        "storage",
+        "webNavigation",
+        "tabs"
     ],
     "host_permissions": [
-        "http://127.0.0.1:8000/*"
+        "<all_urls>"
     ],
+    "action": {
+        "default_popup": "popup.html",
+        "default_icon": "icon.png"
+    },
+    "icons": {
+        "16": "icon.png",
+        "48": "icon.png",
+        "128": "icon.png"
+    },
     "background": {
         "service_worker": "background.js"
     }

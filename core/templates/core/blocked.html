@@ -4,23 +4,89 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>WebShield - Access Denied</title>
+    <title>WebShield AI - Threat Intercepted</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #121416;
+            color: #ffffff;
+        }
+        
+        .warning-card {
+            max-width: 580px;
+            width: 100%;
+            border-radius: 16px;
+        }
+        
+        .score-circle {
+            width: 90px;
+            height: 90px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.8rem;
+            font-weight: bold;
+            margin: 0 auto;
+        }
+    </style>
 </head>
 
-<body class="bg-dark text-white d-flex align-items-center justify-content-center vh-100">
-    <div class="text-center p-5 shadow-lg rounded bg-secondary bg-opacity-10 border border-danger" style="max-width: 600px;">
-        <h1 class="display-1 text-danger mb-4">🚨</h1>
-        <h1 class="fw-bold text-danger mb-3">WebShield AI Protection</h1>
-        <h3 class="mb-4">Malicious Website Blocked</h3>
-        <p class="text-light opacity-75 mb-4">
-            Our active database has flagged this URL as dangerous. It may contain malware, phishing traps, or scripts designed to steal your personal data.
-        </p>
-        <div class="alert alert-danger text-break mb-4" role="alert">
-            <strong>Target URL:</strong> <code>{{ url }}</code>
+<body>
+
+    <div class="card warning-card bg-dark text-white border-danger border-2 shadow-lg p-4">
+        <div class="text-center mb-3">
+            <h2 class="fw-bold text-danger mb-1">🚨 Access Intercepted</h2>
+            <p class="text-muted small">WebShield AI blocked access to a dangerous location.</p>
         </div>
-        <a href="http://127.0.0.1:8000/" class="btn btn-outline-light btn-lg">Return to Safety Center</a>
+
+        <!-- Threat Score Gauge Display -->
+        <div class="bg-secondary bg-opacity-10 border border-secondary border-opacity-25 rounded-3 p-3 text-center mb-4">
+            <div class="row align-items-center">
+                <div class="col-4 border-end border-secondary border-opacity-25">
+                    <div class="score-circle bg-danger bg-opacity-25 text-danger border border-danger">
+                        {{ risk_score }}%
+                    </div>
+                    <small class="text-muted d-block mt-1">Risk Score</small>
+                </div>
+                <div class="col-8 text-start ps-4">
+                    <span class="badge bg-{{ badge_color }} text-uppercase mb-1">{{ risk_level }}</span>
+                    <p class="mb-0 small text-light"><strong>Detection Engine:</strong> {{ reason }}</p>
+
+                    <!-- Visual Risk Bar -->
+                    <div class="progress mt-2" style="height: 8px;">
+                        <div class="progress-bar bg-danger" role="progressbar" style="width: {{ risk_score }}%;" aria-valuenow="{{ risk_score }}" aria-valuemin="0" aria-valuemax="100"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Target URL Display -->
+        <div class="bg-black bg-opacity-50 p-3 rounded-3 mb-4">
+            <small class="text-uppercase text-muted d-block fw-bold mb-1">Target Destination</small>
+            <code class="text-warning text-break fs-6">{{ url }}</code>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="d-grid gap-2">
+            <button onclick="window.open('', '_self', ''); window.close(); setTimeout(() => { window.location.href = 'about:blank'; }, 100);" class="btn btn-success btn-lg fw-bold">
+                ⬅️ Return to Safety
+            </button>
+
+            <form method="POST" action="{% url 'allow_once' %}">
+                {% csrf_token %}
+                <input type="hidden" name="url" value="{{ url }}">
+                <button type="submit" class="btn btn-outline-secondary btn-sm w-100 text-light mt-1">
+                Proceed Anyway & Whitelist Domain
+            </button>
+            </form>
+        </div>
     </div>
+
 </body>
 
 </html>

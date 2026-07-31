@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebShield AI</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            width: 320px;
+            font-family: system-ui, -apple-system, sans-serif;
+        }
+        
+        .status-card {
+            transition: all 0.3s ease;
+        }
+    </style>
+</head>
+
+<body class="p-3 bg-light">
+    <div class="text-center mb-3">
+        <h6 class="fw-bold mb-0 text-dark">🛡️ WebShield AI Protection</h6>
+        <small class="text-muted" id="deviceDisplay">Loading Device...</small>
+    </div>
+
+    <!-- Status Box -->
+    <div id="statusBox" class="card status-card text-white bg-success mb-3 shadow-sm border-0">
+        <div class="card-body text-center py-3">
+            <h5 class="card-title fw-bold mb-1" id="statusTitle">SHIELD ACTIVE</h5>
+            <p class="card-text small mb-0" id="statusSubtitle">Real-time threat interception is ON</p>
+        </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="d-grid gap-2">
+        <button id="toggleBtn" class="btn btn-outline-danger btn-sm fw-bold">Disable Shield</button>
+        <a href="http://127.0.0.1:8000/" target="_blank" class="btn btn-primary btn-sm fw-bold">Open Management Dashboard</a>
+    </div>
+
+    <script src="popup.js"></script>
+</body>
+
+</html>

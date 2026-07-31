@@ -1,11 +1,9 @@
 import os
 import dj_database_url
 import pymysql
-pymysql.install_as_MySQLdb()
 
-"""
-Django settings for webshield_project project.
-"""
+# Patch MySQLdb driver for local MySQL execution
+pymysql.install_as_MySQLdb()
 
 from pathlib import Path
 
@@ -40,7 +38,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
-    'whitenoise.middleware.WhiteNoiseMiddleware', # Essential for loading CSS/JS styles on Render!
+    'whitenoise.middleware.WhiteNoiseMiddleware', # Essential for loading static assets on Render
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -70,22 +68,15 @@ WSGI_APPLICATION = 'webshield_project.wsgi.application'
 
 
 # Database Configuration
-# Automatically switches to PostgreSQL on Render, falls back to your local MySQL engine
-if os.environ.get('DATABASE_URL'):
-    DATABASES = {
-        'default': dj_database_url.config(conn_max_age=600, ssl_require=True)
-    }
-else:
-    DATABASES = {
-        'default': {
-            'ENGINE': 'django.db.backends.mysql',
-            'NAME': 'webshield_db',
-            'USER': 'root',
-            'PASSWORD': 'ch@n**123',
-            'HOST': '127.0.0.1',
-            'PORT': '3306',
-        }
-    }
+# Uses DATABASE_URL on Render (Supabase PostgreSQL)
+# Falls back to local SQLite when DATABASE_URL is not present
+DATABASES = {
+    'default': dj_database_url.config(
+        default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
+        conn_max_age=600,
+        ssl_require=bool(os.environ.get('DATABASE_URL'))
+    )
+}
 
 
 # Password validation
@@ -123,7 +114,7 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.0/howto/static-files/
 
 STATIC_URL = 'static/'
-STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 # Optimize asset delivery compression configurations
 STORAGES = {
