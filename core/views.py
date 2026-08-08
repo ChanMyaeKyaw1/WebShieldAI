@@ -1,335 +1,117 @@
-import os
-import joblib
-from urllib.parse import urlparse
-
-from django.http import JsonResponse
-from django.shortcuts import render, redirect
+import csv
+import json
+from django.shortcuts import render, redirect, get_object_or_404
+from django.http import JsonResponse, HttpResponse
+from django.contrib.auth.decorators import login_required, user_passes_test
 from django.views.decorators.csrf import csrf_exempt
+from django.contrib import messages
 
 from .models import BlacklistedURL, WhitelistURL, ScanLog, ProtectionSetting
-from .utils import extract_url_features
 
-from django.http import JsonResponse
-
-
-# Allow the Admin or User to export their security logs as a CSV or JSON file directly from the dashboard for auditing.
-
-import csv
-from django.http import HttpResponse
-from .models import ScanLog
-
-# -------------------------------------------------------------------
-# AI Model Initialization
-# -------------------------------------------------------------------
-MODEL_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'malicious_url_model.pkl')
-
-try:
-    ai_model = joblib.load(MODEL_PATH)
-    print("✅ AI Model loaded successfully!")
-except Exception as e:
-    print(f"⚠️ Error loading AI model: {e}")
-    ai_model = None
+from django.contrib.auth import update_session_auth_hash
+from django.contrib.auth.forms import PasswordChangeForm
+from django.contrib.auth.models import User
+from django.contrib.admin.views.decorators import staff_member_required
 
 
-# -------------------------------------------------------------------
-# 1. Protection Toggle (Extension & Popup API)
-# -------------------------------------------------------------------
-@csrf_exempt
-def toggle_protection(request):
-    """API endpoint to toggle shield protection ON or OFF per device."""
-    if request.method == "POST":
-        device_id = request.GET.get('device_id') or request.POST.get('device_id', 'global')
+def home(request):
+    return render(request, 'core/home.html')
 
-        setting, _ = ProtectionSetting.objects.get_or_create(device_id=device_id)
-        setting.is_active = not setting.is_active
-        setting.save()
-
-        # If toggling global setting, synchronize all device rows
-        if device_id == "global":
-            ProtectionSetting.objects.all().update(is_active=setting.is_active)
-
-        return JsonResponse({
-            "status": "SUCCESS",
-            "is_active": setting.is_active,
-            "device_id": device_id,
-            "message": "Protection Enabled" if setting.is_active else "Protection Disabled"
-        })
-    return JsonResponse({"status": "ERROR", "message": "Invalid request method"}, status=400)
+@login_required(login_url='login')
+def custom_dashboard_redirect(request):
+    if request.user.is_staff or request.user.is_superuser:
+        return redirect('custom_admin_dashboard')
+    return render(request, 'dashboard.html')
 
 
-# -------------------------------------------------------------------
-# 2. Main Inspection Endpoint (Extension background.js)
-# -------------------------------------------------------------------
-def check_url(request):
-    target_url = request.GET.get('url', '').strip()
-    device_id = request.GET.get('device_id', 'default_device').strip()
-
-    if not target_url:
-        return JsonResponse({"status": "ERROR", "message": "No URL provided"}, status=400)
-
-    try:
-        # TIER 0: CHECK PROTECTION TOGGLE (Device & Global)
-        device_setting, _ = ProtectionSetting.objects.get_or_create(device_id=device_id)
-        global_setting, _ = ProtectionSetting.objects.get_or_create(device_id="global")
-
-        if not device_setting.is_active or not global_setting.is_active:
-            ScanLog.objects.create(
-                url=target_url,
-                is_blocked=False,
-                scan_method="Shield Disabled (Bypassed)",
-                device_id=device_id
-            )
-            return JsonResponse({
-                "status": "SAFE",
-                "message": "Protection is toggled OFF."
-            })
-
-        # Clean URL & extract domain host safely
-        parsed_url = urlparse(target_url if target_url.startswith(('http://', 'https://')) else f'http://{target_url}')
-        hostname = parsed_url.netloc or parsed_url.path.split('/')[0]
-        clean_url = target_url.replace('https://', '').replace('http://', '').strip('/')
-
-        # TIER 0.5: WHITELIST CHECK (Overrides Blacklist & AI)
-        is_whitelisted = (
-            WhitelistURL.objects.filter(url__icontains=clean_url).exists() or
-            WhitelistURL.objects.filter(url__icontains=hostname).exists()
-        )
-
-        if is_whitelisted:
-            ScanLog.objects.create(
-                url=target_url,
-                is_blocked=False,
-                scan_method="Whitelisted by User",
-                device_id=device_id
-            )
-            return JsonResponse({
-                "status": "SAFE",
-                "message": "URL is whitelisted by user."
-            })
-
-        # TIER 1: DATABASE BLACKLIST LOOKUP
-        is_blocked_by_db = (
-            BlacklistedURL.objects.filter(url__icontains=clean_url).exists() or
-            BlacklistedURL.objects.filter(url__icontains=hostname).exists()
-        )
-
-        if is_blocked_by_db:
-            ScanLog.objects.create(
-                url=target_url,
-                is_blocked=True,
-                scan_method="Database Blacklist",
-                device_id=device_id
-            )
-            return JsonResponse({
-                "status": "BLOCK",
-                "message": "This website is flagged as dangerous in our WebShield database!"
-            })
-
-        # TIER 2: ML PREDICTIVE ANALYSIS (If model is available)
-        if ai_model is not None:
-            try:
-                features = extract_url_features(target_url)
-                prediction = ai_model.predict([features])[0]
-
-                if prediction == 1:  # Assuming 1 == Malicious
-                    ScanLog.objects.create(
-                        url=target_url,
-                        is_blocked=True,
-                        scan_method="AI Malicious Detection",
-                        device_id=device_id
-                    )
-                    return JsonResponse({
-                        "status": "BLOCK",
-                        "message": "AI model detected potential malicious patterns on this domain!"
-                    })
-            except Exception as ml_err:
-                print(f"⚠️ AI Feature Extraction/Inference Error: {ml_err}")
-
-        # Fallback Safe Log
-        ScanLog.objects.create(
-            url=target_url,
-            is_blocked=False,
-            scan_method="System Passed",
-            device_id=device_id
-        )
-        return JsonResponse({"status": "SAFE"})
-
-    except Exception as e:
-        print(f"❌ Unhandled Server Error in check_url: {e}")
-        return JsonResponse({"status": "ERROR", "message": str(e)}, status=500)
-
-
-# -------------------------------------------------------------------
-# 3. Dashboard UI Render
-# -------------------------------------------------------------------
+@login_required
 def dashboard(request):
-    # Lock Check: Ensure user entered correct PIN
-    if not request.session.get('dashboard_unlocked', False):
-        return redirect('pin_login')
-
-    # --- Existing Dashboard Logic Below ---
-    device_id = request.GET.get('device_id', None)
-    if device_id:
-        logs = ScanLog.objects.filter(device_id=device_id).order_by('-timestamp')
-        setting, _ = ProtectionSetting.objects.get_or_create(device_id=device_id)
+    if request.user.is_superuser:
+        scan_logs = ScanLog.objects.all().order_by('-timestamp')
     else:
-        logs = ScanLog.objects.all().order_by('-timestamp')
-        setting, _ = ProtectionSetting.objects.get_or_create(device_id="global")
+        scan_logs = ScanLog.objects.filter(user=request.user).order_by('-timestamp')
 
-    total_scans = logs.count()
-    total_blocked = logs.filter(is_blocked=True).count()
-    safe_scans = total_scans - total_blocked
+    # Fetch global protection status
+    setting, _ = ProtectionSetting.objects.get_or_create(device_id="global")
 
     context = {
-        'logs': logs[:15],
-        'total_scans': total_scans,
-        'total_blocked': total_blocked,
-        'safe_scans': safe_scans,
-        'protection_active': setting.is_active,
-        'device_id': device_id or 'Global Overview',
-        'whitelisted_urls': WhitelistURL.objects.all(),
-        'blacklisted_urls': BlacklistedURL.objects.all(),
+        'scan_logs': scan_logs,
+        'total_scans': scan_logs.count(),
+        'blocked_scans': scan_logs.filter(is_blocked=True).count(),
+        'safe_scans': scan_logs.filter(is_blocked=False).count(),
+        'is_protected': setting.is_active,
     }
     return render(request, 'core/dashboard.html', context)
 
 
-# -------------------------------------------------------------------
-# 4. Live Sync API Endpoint for Dashboard Auto-Refresh
-# -------------------------------------------------------------------
-def dashboard_stats_api(request):
-    device_id = request.GET.get('device_id', None)
-
-    if device_id:
-        logs = ScanLog.objects.filter(device_id=device_id).order_by('-timestamp')
-    else:
-        logs = ScanLog.objects.all().order_by('-timestamp')
-
-    total_scans = logs.count()
-    threats_blocked = logs.filter(is_blocked=True).count()
-    safe_scans = total_scans - threats_blocked
-    recent = logs[:15]
-
-    logs_data = []
-    for log in recent:
-        logs_data.append({
-            'timestamp': log.timestamp.strftime("%Y-%m-%d %H:%M:%S"),
-            'url': log.url,
-            'is_blocked': log.is_blocked,
-            'scan_method': log.scan_method,
-            'device_id': log.device_id,
-        })
-
-    return JsonResponse({
-        'total_scans': total_scans,
-        'threats_blocked': threats_blocked,  # 👈 Fixed key name here
-        'safe_scans': safe_scans,
-        'recent_logs': logs_data
-    })
-
-# -------------------------------------------------------------------
-# 5. Management Actions (Add/Remove Rules & Temporary Bypass)
-# -------------------------------------------------------------------
+@login_required
 def add_custom_url(request):
     if request.method == "POST":
         url = request.POST.get("url", "").strip()
-        list_type = request.POST.get("type", "whitelist")  # 'whitelist' or 'blacklist'
+        list_type = request.POST.get("rule_type", "whitelist")
 
         if url:
-            clean_url = url.replace('https://', '').replace('http://', '').strip('/')
+            clean_url = url.replace('https://', '').replace('http://', '').strip('/').split('/')[0]
+
             if list_type == "whitelist":
+                # WhitelistURL.objects.get_or_create(user=request.user, url=clean_url)
                 WhitelistURL.objects.get_or_create(url=clean_url)
+
+                # Remove from Blacklist if present to avoid conflicts
+
+                # BlacklistedURL.objects.filter(user=request.user, url=clean_url).delete()
+                BlacklistedURL.objects.filter(url=clean_url).delete()
+
+                messages.success(request, f"Added '{clean_url}' to Whitelist.")
+
             elif list_type == "blacklist":
+                # BlacklistedURL.objects.get_or_create(user=request.user, url=clean_url)
                 BlacklistedURL.objects.get_or_create(url=clean_url)
 
-    return redirect('dashboard')
+                # Remove from Whitelist if present to avoid conflicts
 
+                # WhitelistURL.objects.filter(user=request.user, url=clean_url).delete()
+                WhitelistURL.objects.filter(url=clean_url).delete()
+                messages.warning(request, f"Added '{clean_url}' to Blacklist.")
 
-def delete_rule(request, rule_type, rule_id):
-    if rule_type == "whitelist":
-        WhitelistURL.objects.filter(id=rule_id).delete()
-    elif rule_type == "blacklist":
-        BlacklistedURL.objects.filter(id=rule_id).delete()
+        return redirect('add_custom_url')
 
-    return redirect('dashboard')
-
-
-def allow_once(request):
-    if request.method == "POST":
-        url = request.POST.get("url", "").strip()
-        if url:
-            clean_url = url.replace('https://', '').replace('http://', '').strip('/')
-            WhitelistURL.objects.get_or_create(url=clean_url)
-            redirect_target = url if url.startswith(('http://', 'https://')) else f'http://{url}'
-            return redirect(redirect_target)
-
-    return redirect('dashboard')
-
-
-# -------------------------------------------------------------------
-# 6. Interception Warning Page
-# -------------------------------------------------------------------
-def blocked_page(request):
-    target_url = request.GET.get('url', 'Unknown Website')
-
-    # Retrieve the latest blocked log entry for this URL
-    last_log = ScanLog.objects.filter(url=target_url, is_blocked=True).last()
-
-    detection_method = last_log.scan_method if last_log else "Database Blacklist"
-
-    # Default risk scoring based on detection tier
-    if "Database" in detection_method:
-        risk_score = 98
-        risk_level = "CRITICAL THREAT"
-        badge_color = "danger"
-    elif "AI" in detection_method:
-        risk_score = 85
-        risk_level = "HIGH RISK (AI DETECTED)"
-        badge_color = "warning"
-    else:
-        risk_score = 75
-        risk_level = "SUSPICIOUS DOMAIN"
-        badge_color = "secondary"
+    # GET request logic: Fetch and render rules
+    whitelisted_urls = WhitelistURL.objects.filter(user=request.user)
+    blacklisted_urls = BlacklistedURL.objects.filter(user=request.user)
 
     context = {
-        'url': target_url,
-        'reason': detection_method,
-        'risk_score': risk_score,
-        'risk_level': risk_level,
-        'badge_color': badge_color,
+        'whitelisted_urls': whitelisted_urls,
+        'blacklisted_urls': blacklisted_urls,
     }
-    return render(request, 'core/blocked.html', context)
+    return render(request, 'core/add_custom_url.html', context)
 
 
-# -------------------------------------------------------------------
-# Define your secret PIN (In production, keep this in settings.py or .env)
-# -------------------------------------------------------------------
-
-DASHBOARD_PIN = "1234"
-
-def pin_login(request):
-    """Render PIN entry form and validate submission."""
-    error = None
+@login_required
+def delete_rule(request, rule_id, rule_type):
     if request.method == "POST":
-        entered_pin = request.POST.get("pin", "").strip()
-        if entered_pin == DASHBOARD_PIN:
-            # Set session variable to keep dashboard unlocked
-            request.session['dashboard_unlocked'] = True
-            return redirect('dashboard')
+        if rule_type == "whitelist":
+            WhitelistURL.objects.filter(id=rule_id, user=request.user).delete()
+            messages.info(request, "Removed domain from Whitelist.")
+        elif rule_type == "blacklist":
+            BlacklistedURL.objects.filter(id=rule_id, user=request.user).delete()
+            messages.info(request, "Removed domain from Blacklist.")
+
+    return redirect('add_custom_url')
+
+
+@login_required
+def clear_scan_logs(request):
+    if request.method == "POST":
+        if request.user.is_superuser:
+            ScanLog.objects.all().delete()
         else:
-            error = "Incorrect PIN. Please try again."
-
-    return render(request, 'core/pin_login.html', {'error': error})
-
-def pin_logout(request):
-    """Lock the dashboard by clearing the session."""
-    request.session['dashboard_unlocked'] = False
-    return redirect('pin_login')
+            ScanLog.objects.filter(user=request.user).delete()
+        messages.success(request, "Scan logs cleared successfully.")
+    return redirect('dashboard')
 
 
-# -------------------------------------------------------------------
-# Allow the Admin or User to export their security logs as a CSV or JSON file directly from the dashboard for auditing.
-# -------------------------------------------------------------------
-
+@login_required
 def export_scan_logs(request):
     response = HttpResponse(content_type='text/csv')
     response['Content-Disposition'] = 'attachment; filename="webshield_scan_logs.csv"'
@@ -337,7 +119,9 @@ def export_scan_logs(request):
     writer = csv.writer(response)
     writer.writerow(['Timestamp', 'Target URL', 'Status', 'Scan Method', 'Device ID'])
 
-    for log in ScanLog.objects.all().order_by('-timestamp'):
+    logs = ScanLog.objects.all() if request.user.is_superuser else ScanLog.objects.filter(user=request.user)
+
+    for log in logs.order_by('-timestamp'):
         writer.writerow([
             log.timestamp.strftime("%Y-%m-%d %H:%M:%S"),
             log.url,
@@ -347,3 +131,209 @@ def export_scan_logs(request):
         ])
 
     return response
+
+
+@csrf_exempt
+def check_url(request):
+    url_to_check = request.GET.get("url", "").strip()
+    device_id = request.GET.get("device_id", "Chrome-Extension")
+
+    if not url_to_check:
+        return JsonResponse({"status": "ALLOW", "reason": "No URL provided"})
+
+    # Check global protection status
+    setting, _ = ProtectionSetting.objects.get_or_create(device_id="global")
+    if not setting.is_active:
+        return JsonResponse({"status": "ALLOW", "reason": "Protection Disabled"})
+
+    clean_url = url_to_check.replace('https://', '').replace('http://', '').strip('/').split('/')[0]
+
+    # 1. Whitelist Check (Priority)
+    is_whitelisted = WhitelistURL.objects.filter(url__icontains=clean_url).exists()
+
+    if is_whitelisted:
+        ScanLog.objects.create(
+            url=url_to_check,
+            is_blocked=False,
+            scan_method="Whitelist Override",
+            device_id=device_id,
+            user=request.user if request.user.is_authenticated else None
+        )
+        return JsonResponse({"status": "ALLOW", "reason": "Whitelisted Domain"})
+
+    # 2. Blacklist Check
+    is_blacklisted = BlacklistedURL.objects.filter(url__icontains=clean_url).exists()
+
+    ScanLog.objects.create(
+        url=url_to_check,
+        is_blocked=is_blacklisted,
+        scan_method="Blacklist" if is_blacklisted else "AI Scanner",
+        device_id=device_id,
+        user=request.user if request.user.is_authenticated else None
+    )
+
+    if is_blacklisted:
+        return JsonResponse({"status": "BLOCK", "reason": "Blacklisted Malicious URL"})
+
+    return JsonResponse({"status": "ALLOW", "reason": "Clean URL"})
+
+
+def dashboard_stats_api(request):
+    """API endpoint returning live dashboard statistics."""
+    device_id = request.GET.get('device_id', None)
+
+    if device_id:
+        logs = ScanLog.objects.filter(device_id=device_id)
+        setting, _ = ProtectionSetting.objects.get_or_create(device_id=device_id)
+    else:
+        logs = ScanLog.objects.all()
+        setting, _ = ProtectionSetting.objects.get_or_create(device_id="global")
+
+    total_scans = logs.count()
+    total_blocked = logs.filter(is_blocked=True).count()
+    safe_scans = total_scans - total_blocked
+
+    return JsonResponse({
+        'total_scans': total_scans,
+        'total_blocked': total_blocked,
+        'safe_scans': safe_scans,
+        'protection_active': setting.is_active,
+    })
+
+
+@login_required
+def toggle_protection(request):
+    if request.method == "POST":
+        setting, _ = ProtectionSetting.objects.get_or_create(device_id="global")
+        setting.is_active = not setting.is_active
+        setting.save()
+
+        status_text = "Active" if setting.is_active else "Disabled"
+        messages.success(request, f"Protection status changed to {status_text}.")
+
+    return redirect('dashboard')
+
+
+def blocked_page(request):
+    blocked_url = request.GET.get('url', 'https://example.com')
+
+    context = {
+        'blocked_url': blocked_url,
+        'risk_score': 95,
+        'detection_engine': 'WebShield Blacklist Engine',
+    }
+    return render(request, 'core/blocked.html', context)
+
+
+def allow_once(request):
+    return redirect('dashboard')
+
+
+
+# ==============================================================================
+# CUSTOM ADMIN PANEL
+# ==============================================================================
+
+@staff_member_required
+def custom_admin_dashboard(request):
+    users = User.objects.all()
+    scan_logs = ScanLog.objects.all().order_by('-scanned_at')[:10]
+    total_scans = ScanLog.objects.count()
+
+    context = {
+        'users': users,
+        'scan_logs': scan_logs,
+        'total_scans': total_scans,
+    }
+    return render(request, 'custom_admin/dashboard.html', context)
+
+
+@staff_member_required
+def admin_edit_user(request, user_id):
+    user_obj = get_object_or_404(User, id=user_id)
+    if request.method == 'POST':
+        user_obj.username = request.POST.get('username', user_obj.username)
+        user_obj.email = request.POST.get('email', user_obj.email)
+        user_obj.is_staff = 'is_staff' in request.POST
+        user_obj.save()
+        messages.success(request, f"User {user_obj.username} updated successfully!")
+        return redirect('custom_admin_dashboard')
+
+    return render(request, 'custom_admin/edit_user.html', {'target_user': user_obj})
+
+
+@staff_member_required
+def admin_delete_user(request, user_id):
+    user_obj = get_object_or_404(User, id=user_id)
+    if request.method == 'POST':
+        username = user_obj.username
+        user_obj.delete()
+        messages.success(request, f"User {username} deleted successfully.")
+        return redirect('custom_admin_dashboard')
+
+    return render(request, 'custom_admin/delete_user.html', {'target_user': user_obj})
+
+
+@staff_member_required
+def admin_view_profile(request):
+    return render(request, 'custom_admin/admin_profile.html')
+
+
+@staff_member_required
+def admin_update_profile(request):
+    if request.method == 'POST':
+        request.user.first_name = request.POST.get('first_name', request.user.first_name)
+        request.user.last_name = request.POST.get('last_name', request.user.last_name)
+        request.user.email = request.POST.get('email', request.user.email)
+        request.user.save()
+        messages.success(request, "Admin profile updated successfully.")
+        return redirect('admin_view_profile')
+
+    return render(request, 'custom_admin/update_profile.html')
+
+
+@staff_member_required
+def admin_change_password(request):
+    if request.method == 'POST':
+        form = PasswordChangeForm(request.user, request.POST)
+        if form.is_valid():
+            user = form.save()
+            update_session_auth_hash(request, user)
+            messages.success(request, 'Password updated successfully!')
+            return redirect('admin_view_profile')
+        else:
+            messages.error(request, 'Please correct the errors below.')
+    else:
+        form = PasswordChangeForm(request.user)
+
+    return render(request, 'custom_admin/change_password.html', {'form': form})
+
+
+# ==============================================================================
+# USER PROFILE
+# ==============================================================================
+
+@login_required(login_url='login')
+def edit_profile(request):
+    if request.method == 'POST':
+        request.user.email = request.POST.get('email', request.user.email)
+        request.user.save()
+        messages.success(request, "Profile updated!")
+        return redirect('dashboard')
+
+    return render(request, 'edit_profile.html')
+
+
+@login_required(login_url='login')
+def change_password(request):
+    if request.method == 'POST':
+        form = PasswordChangeForm(request.user, request.POST)
+        if form.is_valid():
+            user = form.save()
+            update_session_auth_hash(request, user)
+            messages.success(request, 'Your password was successfully updated!')
+            return redirect('dashboard')
+    else:
+        form = PasswordChangeForm(request.user)
+
+    return render(request, 'change_password.html', {'form': form})

@@ -1,0 +1,163 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Admin Portal | SmartLearn{% endblock %}</title>
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+
+<body>
+    <!-- SHARED GLOBAL NAVBAR -->
+    <header class="navbar navbar-expand-lg navbar-light sticky-top bg-white border-bottom shadow-sm">
+        <div class="container">
+            <a href="{% url 'home' %}" class="logo navbar-brand fw-bold text-success">
+                <i class="fa-solid fa-graduation-cap"></i> Smart<span>Learn</span> <span class="badge bg-danger ms-1 text-uppercase" style="font-size: 10px;">Admin</span>
+            </a>
+
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+
+            <div class="collapse navbar-collapse" id="mainNavbar">
+                <ul class="navbar-nav ms-auto mb-2 mb-lg-0 align-items-center gap-2">
+                    <li class="nav-item">
+                        <a class="nav-link" href="{% url 'home' %}">Home</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link fw-bold text-danger" href="{% url 'admin_dashboard' %}">Admin Portal</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{% url 'add_custom_url' %}">Domain Rules</a>
+                    </li>
+                </ul>
+
+                <div class="d-flex align-items-center gap-3">
+                    {% if user.is_authenticated %}
+                    <div class="dropdown">
+                        <a href="#" class="d-flex align-items-center text-decoration-none dropdown-toggle" id="profileDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+                            <div class="rounded-circle d-flex align-items-center justify-content-center text-white fw-bold shadow-sm" style="width: 42px; height: 42px; background-color: #dc3545; border: 2px solid #ffc107;">
+                                {{ request.user.username|slice:":2"|upper }}
+                            </div>
+                        </a>
+
+                        <ul class="dropdown-menu dropdown-menu-end shadow border-0 mt-2 p-2" aria-labelledby="profileDropdown">
+                            <li class="px-3 py-2 border-bottom mb-1">
+                                <span class="d-block small text-muted">Admin Account</span>
+                                <strong class="text-dark">{{ request.user.username }}</strong>
+                            </li>
+
+                            <li>
+                                <a class="dropdown-item py-2" href="{% url 'admin_view_profile' %}">
+                                    <i class="fa-solid fa-user-shield me-2 text-muted"></i> Admin Profile
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item py-2" href="{% url 'admin_edit_profile' %}">
+                                    <i class="fa-solid fa-user-pen me-2 text-muted"></i> Update Profile
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item py-2" href="{% url 'admin_change_password' %}">
+                                    <i class="fa-solid fa-key me-2 text-muted"></i> Security Settings
+                                </a>
+                            </li>
+
+                            <li>
+                                <hr class="dropdown-divider my-1">
+                            </li>
+                            <li>
+                                <a class="dropdown-item py-2 text-danger" href="{% url 'logout' %}">
+                                    <i class="fa-solid fa-right-from-bracket me-2"></i> Logout
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ADMIN SUB-NAV BAR -->
+    <div class="bg-dark text-white py-2 shadow-sm">
+        <div class="container d-flex flex-wrap align-items-center justify-content-between">
+            <span class="small text-warning"><i class="fa-solid fa-shield-halved me-1"></i> Custom Admin Control Center</span>
+            <div class="d-flex gap-3 small">
+                <a href="{% url 'admin_dashboard' %}" class="text-white text-decoration-none"><i class="fa-solid fa-chart-line me-1"></i> Dashboard</a>
+                <a href="{% url 'add_custom_url' %}" class="text-white text-decoration-none"><i class="fa-solid fa-link me-1"></i> URL Rules</a>
+                <a href="/admin/" class="text-warning text-decoration-none" target="_blank"><i class="fa-solid fa-database me-1"></i> Django Native Admin</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN PAGE CONTENT -->
+    <main class="main-container py-4">
+        <div class="container">
+            {% if messages %} {% for message in messages %}
+            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+            {% endfor %} {% endif %} {% block content %}{% endblock %}
+        </div>
+    </main>
+
+    <!-- FOOTER -->
+    {% block footer %}
+    <footer class="main-footer bg-dark text-light pt-5 pb-3">
+        <div class="container">
+            <div class="row g-4">
+                <div class="col-lg-4 col-md-6">
+                    <a href="#" class="footer-logo text-white fw-bold text-decoration-none fs-4">
+                        <i class="fa-solid fa-graduation-cap"></i> Smart<span class="text-success">Learn</span>
+                    </a>
+                    <p style="color: #b2c4bc; font-size: 15px; max-width: 340px; line-height: 1.6;" class="mt-3 mb-4">
+                        An advanced all-in-one educational environment engineered to streamline personal class structures, self-assessment decks, structured exam validation fields, and direct image transaction auditing.
+                    </p>
+                </div>
+
+                <div class="col-lg-4 col-md-6">
+                    <h5 class="footer-links-header text-white mb-3">Admin Navigation</h5>
+                    <ul class="list-unstyled">
+                        <li class="mb-2"><a href="{% url 'admin_dashboard' %}" class="text-muted text-decoration-none">Control Dashboard</a></li>
+                        <li class="mb-2"><a href="{% url 'admin_view_profile' %}" class="text-muted text-decoration-none">Profile Management</a></li>
+                        <li class="mb-2"><a href="{% url 'add_custom_url' %}" class="text-muted text-decoration-none">Global URL Rules</a></li>
+                    </ul>
+                </div>
+
+                <div class="col-lg-4 col-md-6">
+                    <h5 class="footer-links-header text-white mb-3">Central Support Contact</h5>
+                    <div class="contact-info-item text-muted mb-2">
+                        <i class="fa-solid fa-location-dot me-2"></i>
+                        <span>Universities' Hlaing Campus, MICT Park Main Building, Yangon, Myanmar</span>
+                    </div>
+                    <div class="contact-info-item text-muted">
+                        <i class="fa-solid fa-envelope me-2"></i>
+                        <span>operations@smartlearn.edu.mm</span>
+                    </div>
+                </div>
+            </div>
+
+            <hr class="my-4 border-secondary">
+
+            <div class="row text-center text-md-start">
+                <div class="col-md-6">
+                    <p class="mb-0 text-muted small">© 2026 SmartLearn Systems Ltd. Handcrafted for academic project examination.</p>
+                </div>
+            </div>
+        </div>
+    </footer>
+    {% endblock %}
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.0/dist/js/bootstrap.bundle.min.js"></script>
+    {% block extra_js %}{% endblock %}
+</body>
+
+</html>

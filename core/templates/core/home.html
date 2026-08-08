@@ -1,0 +1,47 @@
+{% extends 'core/base.html' %} {% block title %}WebShieldAI - Real-Time AI Threat Protection{% endblock %} {% block content %}
+<!-- Hero Section -->
+<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 text-center">
+    <h1 class="text-4xl md:text-6xl font-extrabold tracking-tight mb-6">
+        AI-Powered Web Security for <span class="text-cyan-400">Safe Browsing</span>
+    </h1>
+    <p class="text-slate-400 text-lg md:text-xl max-w-2xl mx-auto mb-10">
+        Detect phishing attempts, block malicious endpoints, and maintain control with custom whitelist/blacklist rules in real time.
+    </p>
+
+    <div class="flex justify-center space-x-4">
+        {% if user.is_authenticated %}
+        <a href="{% url 'dashboard' %}" class="bg-cyan-500 hover:bg-cyan-400 text-slate-900 px-6 py-3 rounded-xl font-bold text-lg transition">
+            Open Security Dashboard &rarr;
+        </a> {% else %}
+        <a href="{% url 'register' %}" class="bg-cyan-500 hover:bg-cyan-400 text-slate-900 px-6 py-3 rounded-xl font-bold text-lg transition">
+            Create Free Account
+        </a>
+        <a href="{% url 'login' %}" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-6 py-3 rounded-xl font-medium text-lg transition">
+            Sign In
+        </a> {% endif %}
+    </div>
+</section>
+
+<!-- Features Grid -->
+<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 border-t border-slate-800">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <div class="bg-slate-800/50 p-6 rounded-2xl border border-slate-700">
+            <div class="w-10 h-10 bg-cyan-500/10 text-cyan-400 flex items-center justify-center rounded-xl mb-4 font-bold text-xl">⚡</div>
+            <h3 class="text-xl font-semibold mb-2">Real-Time Detection</h3>
+            <p class="text-slate-400">Instantly check URLs against AI protection models and active threat intelligence.</p>
+        </div>
+
+        <div class="bg-slate-800/50 p-6 rounded-2xl border border-slate-700">
+            <div class="w-10 h-10 bg-blue-500/10 text-blue-400 flex items-center justify-center rounded-xl mb-4 font-bold text-xl">🛡️</div>
+            <h3 class="text-xl font-semibold mb-2">Custom Rules</h3>
+            <p class="text-slate-400">Easily configure whitelist and blacklist items directly from your dashboard.</p>
+        </div>
+
+        <div class="bg-slate-800/50 p-6 rounded-2xl border border-slate-700">
+            <div class="w-10 h-10 bg-purple-500/10 text-purple-400 flex items-center justify-center rounded-xl mb-4 font-bold text-xl">📊</div>
+            <h3 class="text-xl font-semibold mb-2">Audit Logs & Export</h3>
+            <p class="text-slate-400">Keep track of scanned sites, blocked access events, and export reports in CSV format.</p>
+        </div>
+    </div>
+</section>
+{% endblock %}

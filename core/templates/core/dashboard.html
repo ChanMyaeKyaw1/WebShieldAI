@@ -1,184 +1,107 @@
-<!DOCTYPE html>
-<html lang="en">
+{% extends 'core/base.html' %} {% block title %}Security Dashboard - WebShield AI{% endblock %} {% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
 
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>WebShield AI - Management Dashboard</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-</head>
-
-<body class="bg-light">
-
-    <nav class="navbar navbar-dark bg-dark">
-        <div class="container-fluid">
-            <span class="navbar-brand mb-0 h1">🛡️ WebShield AI Management Dashboard</span>
-            <a href="{% url 'pin_logout' %}" class="btn btn-outline-light btn-sm fw-bold">🔒 Lock Dashboard</a>
-        </div>
-    </nav>
-
-    <div class="container my-4">
-        <!-- Stat Cards -->
-        <div class="row g-3 mb-4">
-            <div class="col-md-4">
-                <div class="card bg-primary text-white shadow-sm border-0">
-                    <div class="card-body">
-                        <h6 class="card-subtitle mb-2">Total URLs Scanned</h6>
-                        <h2 class="card-title fw-bold" id="statTotalScans">{{ total_scans|default:0 }}</h2>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-4">
-                <div class="card bg-danger text-white shadow-sm border-0">
-                    <div class="card-body">
-                        <h6 class="card-subtitle mb-2">Threats Blocked</h6>
-                        <h2 class="card-title fw-bold" id="statThreatsBlocked">{{ threats_blocked|default:0 }}</h2>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-4">
-                <div class="card bg-success text-white shadow-sm border-0">
-                    <div class="card-body">
-                        <h6 class="card-subtitle mb-2">Safe Requests Passed</h6>
-                        <h2 class="card-title fw-bold" id="statSafePassed">{{ safe_scans|default:0 }}</h2>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Rule Management Forms -->
-        <div class="row g-3 mb-4">
-            <div class="col-md-6">
-                <div class="card shadow-sm border-0">
-                    <div class="card-header bg-white fw-bold">➕ Add Domain to List</div>
-                    <div class="card-body">
-                        <form method="POST" action="{% url 'add_custom_url' %}">
-                            {% csrf_token %}
-                            <div class="mb-3">
-                                <label class="form-label">Domain or URL Pattern</label>
-                                <input type="text" name="url" class="form-control" placeholder="example.com" required>
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label">List Type</label>
-                                <select name="type" class="form-select">
-                                <option value="whitelist">Whitelist (Always Allow)</option>
-                                <option value="blacklist">Blacklist (Always Block)</option>
-                            </select>
-                            </div>
-                            <button type="submit" class="btn btn-dark w-100 fw-bold">Add Rule</button>
-                        </form>
-                    </div>
-                </div>
-            </div>
-
-            <div class="col-md-6">
-                <div class="card shadow-sm border-0">
-                    <div class="card-header bg-white fw-bold">📋 Active Custom Rules</div>
-                    <div class="card-body" style="max-height: 220px; overflow-y: auto;">
-                        <ul class="list-group list-group-flush">
-                            {% for item in whitelisted_urls %}
-                            <li class="list-group-item d-flex justify-content-between align-items-center">
-                                <span><span class="badge bg-success me-2">Whitelist</span>{{ item.url }}</span>
-                                <a href="{% url 'delete_rule' 'whitelist' item.id %}" class="btn btn-sm btn-outline-danger">Remove</a>
-                            </li>
-                            {% empty %}
-                            <li class="list-group-item text-muted small">No custom whitelist rules defined.</li>
-                            {% endfor %} {% for item in blacklisted_urls %}
-                            <li class="list-group-item d-flex justify-content-between align-items-center">
-                                <span><span class="badge bg-danger me-2">Blacklist</span>{{ item.url }}</span>
-                                <a href="{% url 'delete_rule' 'blacklist' item.id %}" class="btn btn-sm btn-outline-danger">Remove</a>
-                            </li>
-                            {% endfor %}
-                        </ul>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Live Scan Log Table -->
-        <div class="card shadow-sm border-0">
-            <div class="card-header bg-white fw-bold d-flex justify-content-between align-items-center">
-                <span>📡 Real-Time Activity Logs</span>
-                <a href="{% url 'export_scan_logs' %}" class="btn btn-sm btn-outline-primary">📥 Export CSV</a>
-                <span class="badge bg-secondary" id="liveIndicator">Live Syncing...</span>
-            </div>
-            <div class="card-body p-0">
-                <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
-                        <thead class="table-light">
-                            <tr>
-                                <th>Timestamp</th>
-                                <th>Target URL</th>
-                                <th>Status</th>
-                                <th>Detection Method</th>
-                                <th>Device ID</th>
-                            </tr>
-                        </thead>
-                        <tbody id="logsTableBody">
-                            {% for log in recent_logs %}
-                            <tr>
-                                <td><small class="text-muted">{{ log.timestamp|date:"Y-m-d H:i:s" }}</small></td>
-                                <td class="text-truncate" style="max-width: 300px;">{{ log.url }}</td>
-                                <td>
-                                    {% if log.is_blocked %}
-                                    <span class="badge bg-danger">BLOCKED</span> {% else %}
-                                    <span class="badge bg-success">PASSED</span> {% endif %}
-                                </td>
-                                <td>{{ log.scan_method }}</td>
-                                <td><small class="text-muted">{{ log.device_id }}</small></td>
-                            </tr>
-                            {% empty %}
-                            <tr>
-                                <td colspan="5" class="text-center text-muted py-3">No scans recorded yet.</td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+    <!-- Header & Action Controls -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
+        <div>
+            <h2 class="text-2xl font-bold text-white flex items-center gap-3">
+                📊 Security Control Center {% if user.is_superuser %}
+                <span class="bg-amber-500/20 text-amber-400 text-xs font-semibold px-2.5 py-1 rounded-md border border-amber-500/30">
+                        👑 System Admin View (All Devices)
+                    </span> {% endif %}
+            </h2>
+            <p class="text-slate-400 text-sm mt-1">
+                {% if user.is_superuser %} Monitoring system-wide threats across all connected endpoints. {% else %} Overview of your device's active protections, metrics, and logs. {% endif %}
+            </p>
         </div>
     </div>
 
-    <!-- Real-Time Dashboard Updates (Auto-Polling Script) -->
-    <script>
-        async function fetchLatestDashboardData() {
-            try {
-                const response = await fetch('/api/dashboard-stats/');
-                if (!response.ok) return;
+    <!-- Stats Counter Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        <div class="bg-slate-800/60 border-l-4 border-blue-500 border-y border-r border-slate-700 p-5 rounded-xl text-center shadow-lg">
+            <span class="text-xs font-bold text-slate-400 tracking-wider">TOTAL SCANS</span>
+            <h3 class="text-3xl font-extrabold text-white my-2">{{ total_scans|default:0 }}</h3>
+            <small class="text-slate-500 text-xs">Lifetime evaluated URLs</small>
+        </div>
 
-                const data = await response.json();
+        <div class="bg-slate-800/60 border-l-4 border-red-500 border-y border-r border-slate-700 p-5 rounded-xl text-center shadow-lg">
+            <span class="text-xs font-bold text-slate-400 tracking-wider">THREATS INTERCEPTED</span>
+            <h3 class="text-3xl font-extrabold text-red-400 my-2">{{ blocked_scans|default:0 }}</h3>
+            <small class="text-slate-500 text-xs">Blocked malicious attempts</small>
+        </div>
 
-                // Update Stat Counters
-                document.getElementById('statTotalScans').innerText = data.total_scans;
-                document.getElementById('statThreatsBlocked').innerText = data.threats_blocked;
-                document.getElementById('statSafePassed').innerText = data.safe_scans;
+        <div class="bg-slate-800/60 border-l-4 border-emerald-500 border-y border-r border-slate-700 p-5 rounded-xl text-center shadow-lg">
+            <span class="text-xs font-bold text-slate-400 tracking-wider">SAFE SCANS</span>
+            <h3 class="text-3xl font-extrabold text-emerald-400 my-2">{{ safe_scans|default:0 }}</h3>
+            <small class="text-slate-500 text-xs">Clean connections</small>
+        </div>
 
-                // Re-render Activity Log Rows dynamically
-                const tbody = document.getElementById('logsTableBody');
-                if (data.recent_logs.length > 0) {
-                    tbody.innerHTML = data.recent_logs.map(log => `
-                <tr>
-                    <td><small class="text-muted">${log.timestamp}</small></td>
-                    <td class="text-truncate" style="max-width: 300px;">${log.url}</td>
-                    <td>
-                        ${log.is_blocked 
-                            ? '<span class="badge bg-danger">BLOCKED</span>' 
-                            : '<span class="badge bg-success">PASSED</span>'}
-                    </td>
-                    <td>${log.scan_method}</td>
-                    <td><small class="text-muted">${log.device_id}</small></td>
-                </tr>
-            `).join('');
-                }
-            } catch (err) {
-                console.error("Failed to auto-refresh dashboard stats:", err);
-            }
-        }
+        <!-- Extension Status Card with Toggle Button -->
+        <div class="bg-slate-800/60 border-l-4 border-cyan-500 border-y border-r border-slate-700 p-5 rounded-xl text-center shadow-lg flex flex-col items-center justify-between">
+            <span class="text-xs font-bold text-slate-400 tracking-wider">EXTENSION STATUS</span>
 
-        // Poll backend every 3 seconds for updates
-        setInterval(fetchLatestDashboardData, 3000);
-    </script>
+            <div class="my-2">
+                {% if is_protected %}
+                <span class="text-xl font-bold text-cyan-400">🟢 Active</span> {% else %}
+                <span class="text-xl font-bold text-slate-500">🔴 Inactive</span> {% endif %}
+            </div>
 
-</body>
+            <!-- Toggle Action Button -->
+            <form method="POST" action="{% url 'toggle_protection' %}">
+                {% csrf_token %}
+                <button type="submit" class="mt-1 px-3 py-1 rounded-lg text-xs font-semibold transition {% if is_protected %}bg-red-500/20 text-red-400 border border-red-500/30 hover:bg-red-500/30{% else %}bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 hover:bg-cyan-500/30{% endif %}">
+                    {% if is_protected %} Turn Off {% else %} Turn On {% endif %}
+                </button>
+            </form>
+        </div>
+    </div>
 
-</html>
+    <!-- Recent Activity Logs Table -->
+    <div class="bg-slate-800/60 border border-slate-700 rounded-2xl p-6 shadow-xl">
+        <h4 class="text-lg font-semibold text-white mb-4">🔍 Recent Scan History</h4>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm text-slate-300">
+                <thead class="bg-slate-900/50 text-slate-400 uppercase text-xs border-b border-slate-700">
+                    <tr>
+                        <th class="py-3 px-4">Scanned URL</th>
+                        <th class="py-3 px-4">Risk Assessment</th>
+                        <th class="py-3 px-4">Detection Method</th>
+                        <th class="py-3 px-4">Device ID</th>
+                        <th class="py-3 px-4">Timestamp</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-700">
+                    {% for log in scan_logs %}
+                    <tr class="hover:bg-slate-700/30 transition">
+                        <td class="py-3 px-4 max-w-xs truncate font-mono text-xs text-slate-200">
+                            {{ log.url }}
+                        </td>
+                        <td class="py-3 px-4">
+                            {% if log.is_blocked %}
+                            <span class="bg-red-500/20 text-red-400 text-xs font-bold px-2.5 py-1 rounded-md border border-red-500/30">BLOCKED</span> {% else %}
+                            <span class="bg-emerald-500/20 text-emerald-400 text-xs font-bold px-2.5 py-1 rounded-md border border-emerald-500/30">SAFE</span> {% endif %}
+                        </td>
+                        <td class="py-3 px-4">
+                            <span class="bg-slate-700 text-slate-300 text-xs font-medium px-2.5 py-1 rounded-md">{{ log.scan_method }}</span>
+                        </td>
+                        <td class="py-3 px-4 text-xs text-slate-400">
+                            {{ log.device_id|default:"MacBook-Agent" }}
+                        </td>
+                        <td class="py-3 px-4 text-xs text-slate-400">
+                            {{ log.timestamp|date:"M d, Y H:i:s" }}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="py-8 text-center text-slate-500">
+                            No recent activity found. Run your Chrome Extension to begin scanning URLs!
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+{% endblock %}

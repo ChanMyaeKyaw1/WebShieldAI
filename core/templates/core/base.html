@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}WebShieldAI - Real-Time AI Threat Protection{% endblock %}</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    {% block extra_css %}{% endblock %}
+</head>
+
+<body class="bg-slate-900 text-slate-100 flex flex-col min-h-screen">
+
+    <!-- 🧭 NAVIGATION BAR -->
+    <nav class="bg-slate-800/80 backdrop-blur border-b border-slate-700 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+
+                <!-- Brand Logo -->
+                <a href="{% url 'home' %}" class="flex items-center space-x-2">
+                    <span class="text-2xl font-bold bg-gradient-to-r from-cyan-400 to-blue-500 bg-clip-text text-transparent">
+                        🛡️ WebShieldAI
+                    </span>
+                </a>
+
+                <!-- Navigation Links -->
+                <div class="hidden md:flex items-center space-x-1 lg:space-x-2">
+                    <!-- 1. Home -->
+                    <a href="{% url 'home' %}" class="px-3 py-2 rounded-lg text-sm font-medium transition {% if request.resolver_match.url_name == 'home' %}text-cyan-400 bg-slate-700/50{% else %}text-slate-300 hover:text-white hover:bg-slate-700/30{% endif %}">
+                        Home
+                    </a>
+
+                    <!-- 2. Dashboard -->
+                    <a href="{% if user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'login' %}?next={% url 'dashboard' %}{% endif %}" class="px-3 py-2 rounded-lg text-sm font-medium transition {% if request.resolver_match.url_name == 'dashboard' %}text-cyan-400 bg-slate-700/50{% else %}text-slate-300 hover:text-white hover:bg-slate-700/30{% endif %}">
+                        Dashboard
+                    </a>
+
+                    <!-- 3. Add Custom Rule -->
+                    <a href="{% if user.is_authenticated %}{% url 'add_custom_url' %}{% else %}{% url 'login' %}?next={% url 'add_custom_url' %}{% endif %}" class="px-3 py-2 rounded-lg text-sm font-medium transition {% if request.resolver_match.url_name == 'add_custom_url' %}text-cyan-400 bg-slate-700/50{% else %}text-slate-300 hover:text-white hover:bg-slate-700/30{% endif %}">
+                        Add Custom URL
+                    </a>
+
+                    <!-- 4. Export Scan Logs -->
+                    <!-- <a href="{% if user.is_authenticated %}{% url 'export_scan_logs' %}{% else %}{% url 'login' %}?next={% url 'export_scan_logs' %}{% endif %}" class="px-3 py-2 rounded-lg text-sm font-medium transition text-slate-300 hover:text-white hover:bg-slate-700/30">
+                        Export Logs
+                    </a> -->
+                </div>
+
+                <!-- Auth / Profile -->
+                <div class="flex items-center space-x-3">
+                    {% if user.is_authenticated %}
+                    <span class="hidden sm:inline text-xs text-slate-400 bg-slate-700/40 px-2.5 py-1 rounded-md border border-slate-700">
+                            👤 {{ user.username }}
+                        </span>
+                    <form method="POST" action="{% url 'logout' %}" class="inline">
+                        {% csrf_token %}
+                        <button type="submit" class="text-slate-300 hover:text-red-400 text-sm px-3 py-2 transition font-medium">
+                                Logout
+                            </button>
+                    </form>
+                    {% else %}
+                    <a href="{% url 'login' %}" class="text-slate-300 hover:text-white text-sm px-3 py-2 transition font-medium">
+                            Sign In
+                        </a>
+                    <a href="{% url 'register' %}" class="bg-cyan-500 hover:bg-cyan-400 text-slate-900 text-sm px-4 py-2 rounded-lg font-semibold transition">
+                            Get Started
+                        </a> {% endif %}
+                </div>
+
+            </div>
+        </div>
+    </nav>
+
+    <!-- 📢 FLASH MESSAGES -->
+    {% if messages %}
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-4 w-full">
+        {% for message in messages %}
+        <div class="p-4 mb-2 text-sm rounded-xl border {% if message.tags == 'error' %}bg-red-500/10 border-red-500/30 text-red-400{% else %}bg-cyan-500/10 border-cyan-500/30 text-cyan-300{% endif %}">
+            {{ message }}
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- 🧱 MAIN CONTENT -->
+    <main class="flex-grow">
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- 🌐 FOOTER -->
+    <footer class="bg-slate-800 border-t border-slate-700 py-6 mt-auto">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <p class="text-slate-400 text-sm">
+                &copy; {% now "Y" %} WebShieldAI. Real-Time AI Threat Protection.
+            </p>
+            <!-- <div class="flex space-x-6 text-sm text-slate-400">
+                <a href="{% url 'home' %}" class="hover:text-slate-200 transition">Home</a>
+                <a href="{% if user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'login' %}?next={% url 'dashboard' %}{% endif %}" class="hover:text-slate-200 transition">Dashboard</a>
+            </div> -->
+        </div>
+    </footer>
+
+    {% block extra_js %}{% endblock %}
+</body>
+
+</html>
